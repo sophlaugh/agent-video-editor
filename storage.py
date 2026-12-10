@@ -30,3 +30,7 @@ class Store:
         with self.connect() as db:
             row=db.execute("SELECT payload FROM snapshots WHERE job=? ORDER BY version DESC LIMIT 1",(job,)).fetchone()
             return json.loads(row[0]) if row else None
+
+    def projects(self):
+        with self.connect() as db:
+            return [{"id":job,"last_event":json.loads(payload)} for job,payload in db.execute("SELECT e.job,e.payload FROM events e JOIN (SELECT job,MAX(seq) seq FROM events GROUP BY job) last ON e.job=last.job AND e.seq=last.seq ORDER BY e.job")]

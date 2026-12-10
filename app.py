@@ -1,4 +1,5 @@
 """Local prototype: actual processing events, not LLM agents."""
+from timeline import plan
 import json, shutil, subprocess, tempfile, uuid, threading, re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,9 +17,9 @@ def run(j,start,duration,color):
         total=float(meta["format"]["duration"])
         if not any(s["codec_type"]=="video" for s in meta["streams"]) or start>=total: raise ValueError("Invalid video or trim")
         emit(j,"Director","done",f"Source duration {total:.2f}s")
-        emit(j,"Editor","running",f"Trim {start}s for {duration}s")
-        emit(j,"Colorist","running",f"Saturation {color}")
-        emit(j,"Audio","running","Preserving original audio where present")
+        state=plan(total,start,duration,color,any(s["codec_type"]=="audio" for s in meta["streams"]),lambda a,s,d:emit(j,a,s,d))
+        start,duration,color=state.start,state.duration,state.saturation
+        emit(j,"System","rendering","Rendering validated timeline")
         cmd=["ffmpeg","-nostdin","-v","error","-y","-ss",str(start),"-i",str(p/"input.mp4"),"-t",str(duration),"-map","0:v:0","-map","0:a:0?","-vf",f"eq=saturation={color},pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(p/"output.mp4")]
         subprocess.run(cmd,check=True,timeout=600,capture_output=True)
         for a in ["Editor","Colorist","Audio"]: emit(j,a,"done","Render completed")

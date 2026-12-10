@@ -1,14 +1,20 @@
 """Local prototype: actual processing events, not LLM agents."""
 from timeline import plan
+from storage import Store
+from dataclasses import asdict
+import os
 import json, shutil, subprocess, tempfile, uuid, threading, re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 ROOT=Path(tempfile.mkdtemp(prefix="agent-editor-"))
+DATA=Path(os.environ.get("AVE_DATA_DIR",str(Path.home()/".agent-video-editor")))
+DATA.mkdir(parents=True,exist_ok=True)
+STORE=Store(DATA/"projects.sqlite3")
 JOBS={}
 LOCK=threading.Lock()
 def emit(j,agent,state,detail):
-    with LOCK: JOBS[j].append(dict(agent=agent,state=state,detail=detail))
+    with LOCK: JOBS[j].append(STORE.append(j,dict(agent=agent,state=state,detail=detail)))
 def run(j,start,duration,color):
     p=ROOT/j
     try:
@@ -18,6 +24,7 @@ def run(j,start,duration,color):
         if not any(s["codec_type"]=="video" for s in meta["streams"]) or start>=total: raise ValueError("Invalid video or trim")
         emit(j,"Director","done",f"Source duration {total:.2f}s")
         state=plan(total,start,duration,color,any(s["codec_type"]=="audio" for s in meta["streams"]),lambda a,s,d:emit(j,a,s,d))
+        STORE.snapshot(j,asdict(state))
         start,duration,color=state.start,state.duration,state.saturation
         emit(j,"System","rendering","Rendering validated timeline")
         cmd=["ffmpeg","-nostdin","-v","error","-y","-ss",str(start),"-i",str(p/"input.mp4"),"-t",str(duration),"-map","0:v:0","-map","0:a:0?","-vf",f"eq=saturation={color},pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(p/"output.mp4")]

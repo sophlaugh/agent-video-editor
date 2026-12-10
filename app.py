@@ -41,12 +41,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlparse(self.path).path
         if path=="/": return self.send(Path(__file__).with_name("index.html").read_bytes(),"text/html; charset=utf-8")
-        m=re.fullmatch(r"/(events|output)/([a-f0-9]{32})",path)
-        if not m or m[2] not in JOBS: return self.send(b"Not found","text/plain",404)
+        m=re.fullmatch(r"/(events|output|timeline)/([a-f0-9]{32})",path)
+        if not m or (m[2] not in JOBS and (m[1]=="output" or not STORE.events(m[2]))): return self.send(b"Not found","text/plain",404)
         j=m[2]
         if m[1]=="events":
-            with LOCK: data=json.dumps(JOBS[j]).encode()
-            return self.send(data)
+            return self.send(json.dumps(STORE.events(j)).encode())
+        if m[1]=="timeline":
+            return self.send(json.dumps(STORE.latest(j)).encode())
         with LOCK: ready=any(e["agent"]=="System" and e["state"]=="done" for e in JOBS[j])
         if not ready: return self.send(b"Not ready","text/plain",409)
         f=ROOT/j/"output.mp4"

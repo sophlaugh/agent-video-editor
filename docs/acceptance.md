@@ -7,8 +7,8 @@ Baseline main CI: [run 10](https://github.com/sophlaugh/agent-video-editor/actio
 | MP4 rendering and audio retention | Baseline integration tests pass |
 | Versioned commands and deterministic workers | Baseline tests pass; single source only |
 | SQLite events and final snapshot | Baseline tests pass |
-| Persistent media recovery | Review branch e76e68cecad81e2c89c9d6f72c53cd7188d13802; project listing dc6e460532ebd8a7f5a17def0b7bae3aa443ed37; HTTP recovery test 6bdf99d9598d485efd720e1a9541efa7d8f05b8a; CI pending |
-| Editable multitrack, undo/redo, human approval | Pending |
+| Persistent media recovery | Review branch e76e68cecad81e2c89c9d6f72c53cd7188d13802; project listing dc6e460532ebd8a7f5a17def0b7bae3aa443ed37; HTTP recovery test 6bdf99d9598d485efd720e1a9541efa7d8f05b8a; backend CI passed run 15; browser recovery commit 568b933 passed [run 16](https://github.com/sophlaugh/agent-video-editor/actions/runs/48616278969); browser E2E still pending |
+| Editable multitrack, undo/redo, human approval | Pure state model 6aa89bb; tests 1174b17; CI pending; persistence, HTTP, UI and rendering integration pending |
 | Model-backed agents, explicit provider | Pending |
 | Live cursors/trails | Basic event indicators only |
 | Captions, motion graphics, advanced audio/color | Pending; saturation only |
@@ -19,4 +19,4 @@ Baseline main CI: [run 10](https://github.com/sophlaugh/agent-video-editor/actio
 | Christmas footage acceptance | Source unavailable in this run |
 | Distribution license | Owner selection pending |
 
-Recovery currently exposes saved source/export and metadata via HTTP; browser recovery UI and interrupted render handling remain outstanding. No upstream source copied. No public deployment.
+Recovery currently exposes saved source/export and metadata via HTTP; browser recovery UI implemented; browser E2E and interrupted render handling remain outstanding. No upstream source copied. No public deployment.

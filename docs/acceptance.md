@@ -8,7 +8,7 @@ Baseline main CI: [run 10](https://github.com/sophlaugh/agent-video-editor/actio
 | Versioned commands and deterministic workers | Baseline tests pass; single source only |
 | SQLite events and final snapshot | Baseline tests pass |
 | Persistent media recovery | Review branch e76e68cecad81e2c89c9d6f72c53cd7188d13802; project listing dc6e460532ebd8a7f5a17def0b7bae3aa443ed37; HTTP recovery test 6bdf99d9598d485efd720e1a9541efa7d8f05b8a; backend CI passed run 15; browser recovery commit 568b933 passed [run 16](https://github.com/sophlaugh/agent-video-editor/actions/runs/48616278969); browser E2E still pending |
-| Editable multitrack, undo/redo, human approval | Pure state model 6aa89bb; tests 1174b17; CI pending; persistence, HTTP, UI and rendering integration pending |
+| Editable multitrack, undo/redo, human approval | Pure state model 6aa89bb; tests 1174b17; [run 19](https://github.com/sophlaugh/agent-video-editor/actions/runs/48629750990) passed; persistence 3fe263d, HTTP 08a70f4, regression test 5d91300 committed; new CI pending; UI and rendering integration pending |
 | Model-backed agents, explicit provider | Pending |
 | Live cursors/trails | Basic event indicators only |
 | Captions, motion graphics, advanced audio/color | Pending; saturation only |

@@ -45,9 +45,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/projects":
             return self.send(json.dumps(STORE.projects()).encode())
         if path=="/": return self.send(Path(__file__).with_name("index.html").read_bytes(),"text/html; charset=utf-8")
-        m=re.fullmatch(r"/(events|output|timeline|source)/([a-f0-9]{32})",path)
+        m=re.fullmatch(r"/(events|output|timeline|source|editorial)/([a-f0-9]{32})",path)
         if not m or (m[2] not in JOBS and not STORE.events(m[2])): return self.send(b"Not found","text/plain",404)
         j=m[2]
+        if m[1]=="editorial":
+            try: return self.send(json.dumps(STORE.edit(j)).encode())
+            except ValueError as e: return self.send(json.dumps({"error":str(e)}).encode(),status=409)
         if m[1]=="events":
             return self.send(json.dumps(STORE.events(j)).encode())
         if m[1]=="timeline":
@@ -61,6 +64,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(f.stat().st_size)); self.send_header("Content-Disposition",'inline' if m[1]=="source" else 'attachment; filename="edited.mp4"'); self.end_headers()
         with f.open("rb") as src: shutil.copyfileobj(src,self.wfile)
     def do_POST(self):
+        m=re.fullmatch(r"/editorial/([a-f0-9]{32})",self.path)
+        if m:
+            try:
+                if self.headers.get("Origin") not in (None,"http://127.0.0.1:8765"): raise ValueError("Origin rejected")
+                n=int(self.headers["Content-Length"])
+                if not 0<n<=262144: raise ValueError("Request size limit")
+                self.connection.settimeout(15)
+                data=json.loads(self.rfile.read(n))
+                if data["action"] not in ("propose","approve","reject","undo","redo"): raise ValueError("Unknown action")
+                state=STORE.edit(m[1],data["action"],data["expected"],data.get("tracks"))
+                return self.send(json.dumps(state).encode())
+            except (ValueError,KeyError,TypeError,AttributeError,TimeoutError) as e:
+                return self.send(json.dumps({"error":str(e)}).encode(),status=400)
         if self.path!="/render": return self.send(b"Not found","text/plain",404)
         p=None
         try:

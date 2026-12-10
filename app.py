@@ -7,9 +7,10 @@ import json, shutil, subprocess, tempfile, uuid, threading, re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-ROOT=Path(tempfile.mkdtemp(prefix="agent-editor-"))
 DATA=Path(os.environ.get("AVE_DATA_DIR",str(Path.home()/".agent-video-editor")))
 DATA.mkdir(parents=True,exist_ok=True)
+ROOT=DATA/"media"
+ROOT.mkdir(parents=True,exist_ok=True)
 STORE=Store(DATA/"projects.sqlite3")
 JOBS={}
 LOCK=threading.Lock()
@@ -27,11 +28,12 @@ def run(j,start,duration,color):
         STORE.snapshot(j,asdict(state))
         start,duration,color=state.start,state.duration,state.saturation
         emit(j,"System","rendering","Rendering validated timeline")
-        cmd=["ffmpeg","-nostdin","-v","error","-y","-ss",str(start),"-i",str(p/"input.mp4"),"-t",str(duration),"-map","0:v:0","-map","0:a:0?","-vf",f"eq=saturation={color},pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(p/"output.mp4")]
+        cmd=["ffmpeg","-nostdin","-v","error","-y","-ss",str(start),"-i",str(p/"input.mp4"),"-t",str(duration),"-map","0:v:0","-map","0:a:0?","-vf",f"eq=saturation={color},pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(p/"output.partial.mp4")]
         subprocess.run(cmd,check=True,timeout=600,capture_output=True)
         for a in ["Editor","Colorist","Audio"]: emit(j,a,"done","Render completed")
         emit(j,"Reviewer","running","Checking output streams")
-        subprocess.run(["ffprobe","-v","error",str(p/"output.mp4")],check=True,timeout=30)
+        subprocess.run(["ffprobe","-v","error",str(p/"output.partial.mp4")],check=True,timeout=30)
+        (p/"output.partial.mp4").replace(p/"output.mp4")
         emit(j,"Reviewer","done","Output readable")
         emit(j,"System","done","Export ready")
     except Exception as e: emit(j,"System","error",str(e)[:300])
@@ -40,21 +42,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status); self.send_header("Content-Type",typ); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data)
     def do_GET(self):
         path=urlparse(self.path).path
+        if path=="/projects":
+            return self.send(json.dumps(STORE.projects()).encode())
         if path=="/": return self.send(Path(__file__).with_name("index.html").read_bytes(),"text/html; charset=utf-8")
-        m=re.fullmatch(r"/(events|output|timeline)/([a-f0-9]{32})",path)
-        if not m or (m[2] not in JOBS and (m[1]=="output" or not STORE.events(m[2]))): return self.send(b"Not found","text/plain",404)
+        m=re.fullmatch(r"/(events|output|timeline|source)/([a-f0-9]{32})",path)
+        if not m or (m[2] not in JOBS and not STORE.events(m[2])): return self.send(b"Not found","text/plain",404)
         j=m[2]
         if m[1]=="events":
             return self.send(json.dumps(STORE.events(j)).encode())
         if m[1]=="timeline":
             return self.send(json.dumps(STORE.latest(j)).encode())
-        with LOCK: ready=any(e["agent"]=="System" and e["state"]=="done" for e in JOBS[j])
+        if m[1]=="source":
+            f=ROOT/j/"input.mp4"
+        else:
+            f=ROOT/j/"output.mp4"
+        ready=f.is_file() and (m[1]=="source" or any(e["agent"]=="System" and e["state"]=="done" for e in STORE.events(j)))
         if not ready: return self.send(b"Not ready","text/plain",409)
-        f=ROOT/j/"output.mp4"
-        self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(f.stat().st_size)); self.send_header("Content-Disposition",'attachment; filename="edited.mp4"'); self.end_headers()
+        self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(f.stat().st_size)); self.send_header("Content-Disposition",'inline' if m[1]=="source" else 'attachment; filename="edited.mp4"'); self.end_headers()
         with f.open("rb") as src: shutil.copyfileobj(src,self.wfile)
     def do_POST(self):
         if self.path!="/render": return self.send(b"Not found","text/plain",404)
+        p=None
         try:
             if self.headers.get("Origin") not in (None,"http://127.0.0.1:8765"): raise ValueError("Origin rejected")
             n=int(self.headers["Content-Length"]); start=float(self.headers.get("X-Start","0")); duration=float(self.headers.get("X-Duration","15")); color=float(self.headers.get("X-Color","1"))
@@ -67,10 +75,13 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk: raise ValueError("Incomplete upload")
                     f.write(chunk); n-=len(chunk)
             with LOCK: JOBS[j]=[]
+            emit(j,"System","uploaded","Source media saved")
             threading.Thread(target=run,args=(j,start,duration,color),daemon=True).start()
             return self.send(json.dumps({"job":j}).encode())
-        except Exception as e: return self.send(json.dumps({"error":str(e)}).encode(),status=400)
+        except Exception as e:
+            if p is not None and p.exists() and p.name not in JOBS: shutil.rmtree(p,ignore_errors=True)
+            return self.send(json.dumps({"error":str(e)}).encode(),status=400)
 if __name__=="__main__":
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"): raise SystemExit("Install FFmpeg first")
     try: ThreadingHTTPServer(("127.0.0.1",8765),Handler).serve_forever()
-    finally: shutil.rmtree(ROOT,ignore_errors=True)
+    finally: pass

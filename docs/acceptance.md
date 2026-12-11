@@ -20,3 +20,10 @@ Baseline main CI: [run 10](https://github.com/sophlaugh/agent-video-editor/actio
 | Distribution license | Owner selection pending |
 
 Recovery currently exposes saved source/export and metadata via HTTP; browser recovery UI implemented; browser E2E and interrupted render handling remain outstanding. No upstream source copied. No public deployment.
+
+## AVE-017/018 evidence — 2026-12-10
+
+- Browser editorial controls: c597a54; [run 25](https://github.com/sophlaugh/agent-video-editor/actions/runs/48662202470) previously reported successful; browser E2E not established.
+- Renderer command generator: 3f9c7bedba81d5781e6c3a93796f63835d397b61; [run 26](https://github.com/sophlaugh/agent-video-editor/actions/runs/48698190968) confirmed successful, but lacked dedicated renderer execution coverage.
+- Dedicated synthetic FFmpeg regression: cce67d9cac98db0173c7de1deb7fe16ed116d12f; checks clip positioning, black gaps, audio stream presence, duration and resource limit. CI status at recording: [{"id":48728548706,"status":"in_progress","conclusion":null}]. No local execution claimed.
+- Remaining: approved revision export integration, silent-source handling, independent assets, audio content verification, render concurrency, actual Christmas footage. Synthetic fixture is not Christmas acceptance.

@@ -1,5 +1,6 @@
 """Local prototype: actual processing events, not LLM agents."""
 from timeline import plan
+from revision_export import render_revision, export_path
 from storage import Store
 from dataclasses import asdict
 import os
@@ -58,12 +59,30 @@ class Handler(BaseHTTPRequestHandler):
         if m[1]=="source":
             f=ROOT/j/"input.mp4"
         else:
-            f=ROOT/j/"output.mp4"
+            snapshot=STORE.latest(j)
+            if snapshot and "source_duration" in snapshot:
+                state=STORE.edit(j)
+                revision=state["revision"]
+                f=export_path(ROOT/j,revision)
+                if revision==0 and not f.is_file(): f=ROOT/j/"output.mp4"
+            else: f=ROOT/j/"output.mp4"
         ready=f.is_file() and (m[1]=="source" or any(e["agent"]=="System" and e["state"]=="done" for e in STORE.events(j)))
         if not ready: return self.send(b"Not ready","text/plain",409)
         self.send_response(200); self.send_header("Content-Type","video/mp4"); self.send_header("Content-Length",str(f.stat().st_size)); self.send_header("Content-Disposition",'inline' if m[1]=="source" else 'attachment; filename="edited.mp4"'); self.end_headers()
         with f.open("rb") as src: shutil.copyfileobj(src,self.wfile)
     def do_POST(self):
+        m=re.fullmatch(r"/export/([a-f0-9]{32})",self.path)
+        if m:
+            try:
+                if self.headers.get("Origin") not in (None,"http://127.0.0.1:8765"): raise ValueError("Origin rejected")
+                j=m[1]
+                state=STORE.edit(j)
+                snap=STORE.latest(j)
+                if not any(e["agent"]=="System" and e["state"]=="done" for e in STORE.events(j)): raise ValueError("Initial render not complete")
+                render_revision(ROOT/j,state,snap["saturation"])
+                return self.send(json.dumps({"revision":state["revision"]}).encode())
+            except (ValueError,KeyError,OSError,subprocess.SubprocessError) as e:
+                return self.send(json.dumps({"error":str(e)[:300]}).encode(),status=409)
         m=re.fullmatch(r"/editorial/([a-f0-9]{32})",self.path)
         if m:
             try:

@@ -27,3 +27,10 @@ Recovery currently exposes saved source/export and metadata via HTTP; browser re
 - Renderer command generator: 3f9c7bedba81d5781e6c3a93796f63835d397b61; [run 26](https://github.com/sophlaugh/agent-video-editor/actions/runs/48698190968) confirmed successful, but lacked dedicated renderer execution coverage.
 - Dedicated synthetic FFmpeg regression: cce67d9cac98db0173c7de1deb7fe16ed116d12f; checks clip positioning, black gaps, audio stream presence, duration and resource limit. CI status at recording: [{"id":48728548706,"status":"in_progress","conclusion":null}]. No local execution claimed.
 - Remaining: approved revision export integration, silent-source handling, independent assets, audio content verification, render concurrency, actual Christmas footage. Synthetic fixture is not Christmas acceptance.
+
+## AVE-019 — 2026-12-11
+
+- Baseline run 28 confirmed successful at 8731caaf44e144575665bee6c8486022aafea850.
+- Revision renderer 16d74b6793b76a524f8ac4f9ef444e70759c3040; HTTP integration e260911df1620ead6bf94ff38b22ca82ef34b511; regression test 85931c4e10f9dff16349f5253e48593117ca4096.
+- CI at inspection: [{"id":48795962778,"status":"in_progress","conclusion":null}].
+- Revision exports are bounded to one concurrent revision render per process and atomically published. Silent sources with requested audio clips are rejected explicitly. Initial render concurrency remains separate; browser export controls, actual POST integration tests, audio fidelity, multiple assets, and complete browser acceptance remain outstanding. No local execution or Christmas acceptance claimed.

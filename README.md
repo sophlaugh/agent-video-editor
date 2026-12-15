@@ -24,4 +24,4 @@ Local trusted use only. No authentication, resource isolation, or production sec
 - Add model-backed planning and independent agent execution.
 - Evaluate reusable open-source editing and orchestration libraries and their licenses.
 
-Source availability does not yet imply a granted open-source license; license selection is pending.
+Released under the [MIT License](LICENSE).
